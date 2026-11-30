@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Companion personal settings
+settings.json
+appearance.json
+appearance.tmp
+
+# Build artifacts
+build/
+dist/
+*.spec
+*.exe
+
+# Diagnostic logs
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
