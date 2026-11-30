@@ -180,30 +180,72 @@ class Handler(BaseHTTPRequestHandler):
 def desktop_main():
     import logging
     import pystray
+    import webview
     from PIL import Image
     logging.basicConfig(filename=str(DATA/'companion.log'), level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     server=ThreadingHTTPServer(('127.0.0.1',8766),Handler)
     server.daemon_threads=True
-    def open_page(path):
-        return lambda icon, item: webbrowser.open('http://127.0.0.1:8766'+path)
-    def quit_app(icon, item):
+    base_url='http://127.0.0.1:8766'
+    exiting=threading.Event()
+    ready=threading.Event()
+    window_file=DATA/'window.json'
+    try:
+        geometry=json.loads(window_file.read_text())
+        width=max(720,min(1600,int(geometry['width'])))
+        height=max(480,min(1000,int(geometry['height'])))
+    except (OSError,ValueError,KeyError,TypeError):
+        width,height=1100,800
+    webview.settings['ALLOW_DOWNLOADS']=True
+    webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER']=True
+    dashboard=webview.create_window('VATSIM Stream Companion',base_url+'/control',
+        width=width,height=height,min_size=(720,480),hidden='--minimized' in sys.argv,
+        background_color='#120d2b')
+    spotlight=webview.create_window('Aircraft Spotlight',base_url+'/spotlight-control',
+        width=560,height=520,min_size=(420,360),hidden=True,background_color='#120d2b')
+    def save_size(w,h):
+        try:
+            if w>=720 and h>=480:
+                window_file.write_text(json.dumps({'width':w,'height':h}))
+        except OSError:
+            logging.exception('Could not save window size')
+    dashboard.events.resized += save_size
+    def hide_on_close(window):
+        def closing():
+            if exiting.is_set():return True
+            window.hide()
+            return False
+        return closing
+    dashboard.events.closing += hide_on_close(dashboard)
+    spotlight.events.closing += hide_on_close(spotlight)
+    def open_window(window):
+        def show(icon,item):
+            if ready.wait(10) and not exiting.is_set():
+                window.show()
+                window.restore()
+        return show
+    def quit_app(icon,item):
+        exiting.set()
         icon.stop()
-    def setup(icon):
-        icon.visible=True
-        if '--minimized' not in sys.argv:
-            webbrowser.open('http://127.0.0.1:8766/control')
+        for window in (spotlight,dashboard):
+            try:window.destroy()
+            except Exception:logging.exception('Window shutdown')
+    resource=Path(getattr(sys,'_MEIPASS',BASE))/'companion.png'
+    icon=pystray.Icon('VATSIM Stream Companion',Image.open(resource).copy(),'VATSIM Stream Companion',menu=pystray.Menu(
+        pystray.MenuItem('Open dashboard',open_window(dashboard),default=True),
+        pystray.MenuItem('Aircraft Spotlight',open_window(spotlight)),
+        pystray.MenuItem('Open settings folder',lambda icon,item: os.startfile(str(DATA))),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem('Exit companion',quit_app)))
+    def start_tray():
+        ready.set()
+        threading.Thread(target=icon.run,daemon=True).start()
     try:
         for target in (server.serve_forever,ptt_worker,worker,airport_worker):
             threading.Thread(target=target,daemon=True).start()
-        resource=Path(getattr(sys,'_MEIPASS',BASE))/'companion.png'
-        icon=pystray.Icon('VATSIM Stream Companion',Image.open(resource).copy(),'VATSIM Stream Companion',menu=pystray.Menu(
-            pystray.MenuItem('Open dashboard',open_page('/control'),default=True),
-            pystray.MenuItem('Aircraft Spotlight',open_page('/spotlight-control')),
-            pystray.MenuItem('Open settings folder',lambda icon,item: os.startfile(str(DATA))),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem('Exit companion',quit_app)))
-        icon.run(setup=setup)
+        webview.start(start_tray,gui='edgechromium',debug=False)
     finally:
+        exiting.set()
+        icon.stop()
         server.shutdown();server.server_close()
 
 if __name__=='__main__':

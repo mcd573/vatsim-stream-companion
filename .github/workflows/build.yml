@@ -26,7 +26,7 @@ jobs:
             if (!(Test-Path "web/$file")) { throw "Missing web/$file" }
           }
       - name: Compile Windows executable
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon companion.ico --add-data "companion.png:." --hidden-import pystray._win32 --name "VATSIM Stream Companion" --collect-all certifi spotlight.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon companion.ico --add-data "companion.png:." --hidden-import pystray._win32 --hidden-import webview.platforms.edgechromium --name "VATSIM Stream Companion" --collect-all certifi spotlight.py
       - name: Package modular application
         shell: pwsh
         run: |
