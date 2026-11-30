@@ -133,7 +133,7 @@ def mobile_status():
                 codes={prefix,'K'+prefix} if len(prefix)==3 else {prefix}
         codes.discard('')
         counts=[sum(str((p.get('flight_plan') or {}).get(k,'')).strip().upper() in codes for p in pilots) for k in ('departure','arrival')] if codes else [None,None]
-        return dict(controller={k:c.get(k) for k in ('callsign','frequency','logon_time')},feed_ok=bool(feed_ok and time.time()-last_feed<90),counts=counts,state=state.copy(),profiles=sorted(appearance_store['profiles']),appearance=appearance_store['appearance'].copy())
+        return dict(controller=dict({k:c.get(k) for k in ('callsign','frequency','logon_time')},name=({'TWR':'Metro Tower','GND':'Metro Ground','DEL':'Metro Delivery','APP':'Detroit Approach','DEP':'Detroit Departure'}.get(call[-1],'') if call[0]=='DTW' else '')),feed_ok=bool(feed_ok and time.time()-last_feed<90),counts=counts,state=state.copy(),profiles=sorted(appearance_store['profiles']),appearance=appearance_store['appearance'].copy())
 
 def mobile_action(v):
     with lock:
@@ -165,6 +165,13 @@ class Handler(BaseHTTPRequestHandler):
     def send(self,data,kind='application/json',status=200):
         self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
     def do_GET(self):
+        if self.path.split('?',1)[0]=='/mobile-qr':
+            if self.headers.get('Host')!='127.0.0.1:8766':self.send(b'{}',status=403);return
+            info=mobile.info()
+            if not info['enabled']:self.send(b'{}',status=404);return
+            import io, qrcode
+            image=qrcode.make('http://'+info['address']+':8767/mobile#'+info['key'])
+            buf=io.BytesIO();image.save(buf,format='PNG');self.send(buf.getvalue(),'image/png');return
         if self.path=='/mobile-config':
             if self.headers.get('Host')!='127.0.0.1:8766':self.send(b'{}',status=403);return
             self.send(json.dumps(mobile.info()).encode());return
