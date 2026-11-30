@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-python -m pip install --upgrade pyinstaller certifi pystray pillow
+python -m pip install -r requirements.txt
 if errorlevel 1 goto fail
-python -m PyInstaller --noconfirm --clean --onefile --windowed --icon companion.ico --add-data "companion.png:." --hidden-import pystray._win32 --name "VATSIM Stream Companion" --collect-all certifi spotlight.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --icon companion.ico --add-data "companion.png:." --hidden-import pystray._win32 --hidden-import webview.platforms.edgechromium --name "VATSIM Stream Companion" --collect-all certifi spotlight.py
 if errorlevel 1 goto fail
 xcopy "web\*" "dist\web\" /E /I /Y >nul
 if errorlevel 1 goto fail
