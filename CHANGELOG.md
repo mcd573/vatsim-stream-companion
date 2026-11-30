@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.0.0
+- Optional LAN mobile controller with pairing, live status, aircraft search, spotlight and appearance controls.
+
 ## 4.3.3
 - Maintenance release to validate the hardened updater.
 
