@@ -6,3 +6,6 @@ Extract the release ZIP and launch the executable. Keep the web folder beside it
 
 ## Updates
 The Windows packaged app checks public GitHub releases at startup and every six hours. Use Check for updates in the tray to check manually. Installation requires confirmation, briefly disconnects OBS, and preserves LocalAppData. Install into a writable folder. The update helper retains a backup in its temporary staging directory. SHA-256 checks detect corruption but are not independent code signing.
+
+### Mobile control (5.0)
+Enable Mobile control in the desktop dashboard, select your private LAN IPv4 address, and open the displayed URL on a phone on the same trusted network. Enter the pairing code. Allow Windows Firewall access on private networks only if prompted. HTTP is unencrypted; never forward port 8767. Disable or rotate the code to revoke access. Access is off after restart. OBS URLs are unchanged.
