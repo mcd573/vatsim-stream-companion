@@ -26,8 +26,8 @@ def version_tuple(value):
         raise ValueError('Invalid stable version')
     return tuple(map(int,value.lstrip('v').split('.')))
 
-def request(url, limit):
-    req=urllib.request.Request(url,headers={'User-Agent':'VATSIM-Stream-Companion','Accept':'application/octet-stream'})
+def request(url, limit, accept='application/octet-stream'):
+    req=urllib.request.Request(url,headers={'User-Agent':'VATSIM-Stream-Companion','Accept':accept})
     with urllib.request.urlopen(req,timeout=30) as response:
         data=response.read(limit+1)
     if len(data)>limit:raise ValueError('Download exceeds size limit')
@@ -86,7 +86,7 @@ class Updater:
         if not self.lock.acquire(False):return
         try:
             self.status='Checking for updates'
-            data=json.loads(request('https://api.github.com/repos/'+REPO+'/releases/latest',2_000_000))
+            data=json.loads(request('https://api.github.com/repos/'+REPO+'/releases/latest',2_000_000,'application/vnd.github+json'))
             tag=data['tag_name']
             if data.get('draft') or data.get('prerelease') or version_tuple(tag)<=version_tuple(VERSION):
                 self.available=None
