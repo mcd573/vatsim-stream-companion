@@ -161,10 +161,24 @@ def mobile_search(v):
 from mobile import Mobile
 mobile=Mobile(mobile_status,mobile_action,mobile_search)
 
+from studio import validate as validate_layout, DEFAULT as DEFAULT_LAYOUT
+from updater import VERSION
+layout=DEFAULT_LAYOUT.copy()
+try:layout=validate_layout(json.loads((DATA/'header-layout.json').read_text()))
+except (OSError,ValueError,KeyError,TypeError):pass
+
 class Handler(BaseHTTPRequestHandler):
     def send(self,data,kind='application/json',status=200):
         self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
     def do_GET(self):
+        if self.path=='/app-version':self.send(json.dumps({'version':VERSION}).encode());return
+        if self.path=='/header-layout':
+            with lock:data=json.dumps(layout).encode()
+            self.send(data);return
+        if self.path=='/header-data':
+            s=mobile_status()
+            with lock:s.update(ptt=ptt.copy())
+            self.send(json.dumps(s).encode());return
         if self.path.split('?',1)[0]=='/mobile-qr':
             if self.headers.get('Host')!='127.0.0.1:8766':self.send(b'{}',status=403);return
             info=mobile.info()
@@ -194,6 +208,16 @@ class Handler(BaseHTTPRequestHandler):
         if name:self.send((ROOT/name).read_bytes(),'text/html; charset=utf-8')
         else:self.send(b'Not found','text/plain',404)
     def do_POST(self):
+        if self.path=='/header-layout':
+            if self.headers.get('Host')!='127.0.0.1:8766' or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<100000
+                v=validate_layout(json.loads(self.rfile.read(n)))
+                with lock:
+                    tmp=DATA/'header-layout.tmp';tmp.write_text(json.dumps(v,indent=2));tmp.replace(DATA/'header-layout.json');layout.update(v)
+                self.send(b'{}')
+            except (OSError,ValueError,KeyError,TypeError,AssertionError):self.send(b'{}',status=400)
+            return
         if self.path=='/mobile-config':
             if self.headers.get('Host')!='127.0.0.1:8766' or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
             try:

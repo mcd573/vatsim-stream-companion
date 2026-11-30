@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.0
+- Overlay Studio: collapsible navigation, modular header builder with drag, resize, presets, undo/redo and persistent layouts.
+- Browser sources loaded with this version detect subsequent companion version changes and reload.
+
 ## 5.0.1
 - Local QR code pairing for mobile control.
 - Correct DTW tower, ground and delivery facility names to Metro; retain Detroit Approach and Departure.

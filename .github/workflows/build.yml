@@ -21,7 +21,7 @@ jobs:
       - name: Validate source and required assets
         shell: pwsh
         run: |
-          python -m py_compile spotlight.py updater.py mobile.py
+          python -m py_compile spotlight.py updater.py mobile.py studio.py
           python -c "import json,re,updater; v=json.load(open('version.json'))['version']; assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',v) and v==updater.VERSION; assert ('V'+v) in open('web/dashboard.html',encoding='utf-8').read()"
           foreach ($file in @('dashboard.html','header.html','vertical.html','traffic.html','overlay.html','control.html','appearance.js','appearance-ui.js')) {
             if (!(Test-Path "web/$file")) { throw "Missing web/$file" }
