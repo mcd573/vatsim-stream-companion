@@ -21,7 +21,7 @@ jobs:
       - name: Validate source and required assets
         shell: pwsh
         run: |
-          python -m py_compile spotlight.py
+          python -m py_compile spotlight.py updater.py
           foreach ($file in @('dashboard.html','header.html','vertical.html','traffic.html','overlay.html','control.html','appearance.js','appearance-ui.js')) {
             if (!(Test-Path "web/$file")) { throw "Missing web/$file" }
           }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.3.0
+- Opt-in stable release updates with startup and periodic checks, tray check, release notes, checksum validation and managed-file backup.
+
 ## 4.2.0
 - Dedicated Windows dashboard and Aircraft Spotlight windows using WebView2.
 - Close windows to tray; preserve window dimensions.
