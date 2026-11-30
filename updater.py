@@ -19,7 +19,7 @@ ZIP = 'VATSIM-Stream-Companion-Windows.zip'
 FILES = [EXE, 'version.json', 'README.md'] + ['web/'+n for n in (
     'dashboard.html','header.html','vertical.html','traffic.html','overlay.html',
     'control.html','appearance.js','appearance-ui.js')]
-VERSION = '4.3.0'
+VERSION = '4.3.1'
 
 def version_tuple(value):
     if not re.fullmatch(r'v?\d+\.\d+\.\d+', value):
