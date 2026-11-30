@@ -1,0 +1,62 @@
+name: Windows build
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Validate source and required assets
+        shell: pwsh
+        run: |
+          python -m py_compile spotlight.py
+          foreach ($file in @('dashboard.html','header.html','vertical.html','traffic.html','overlay.html','control.html','appearance.js','appearance-ui.js')) {
+            if (!(Test-Path "web/$file")) { throw "Missing web/$file" }
+          }
+      - name: Compile Windows executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon companion.ico --add-data "companion.png:." --hidden-import pystray._win32 --name "VATSIM Stream Companion" --collect-all certifi spotlight.py
+      - name: Package modular application
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package | Out-Null
+          Copy-Item 'dist/VATSIM Stream Companion.exe' package/
+          Copy-Item web package/web -Recurse
+          Copy-Item version.json, README.md package/
+          Compress-Archive -Path package/* -DestinationPath VATSIM-Stream-Companion-Windows.zip
+          $hash = (Get-FileHash VATSIM-Stream-Companion-Windows.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  VATSIM-Stream-Companion-Windows.zip" | Set-Content SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VATSIM-Stream-Companion-Windows
+          path: |
+            VATSIM-Stream-Companion-Windows.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VATSIM-Stream-Companion-Windows
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" VATSIM-Stream-Companion-Windows.zip SHA256SUMS.txt --verify-tag --generate-notes
