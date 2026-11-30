@@ -181,6 +181,7 @@ def desktop_main():
     import logging
     import pystray
     import webview
+    from updater import Updater, VERSION
     from PIL import Image
     logging.basicConfig(filename=str(DATA/'companion.log'), level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     server=ThreadingHTTPServer(('127.0.0.1',8766),Handler)
@@ -229,15 +230,19 @@ def desktop_main():
         for window in (spotlight,dashboard):
             try:window.destroy()
             except Exception:logging.exception('Window shutdown')
+    updater=Updater(BASE,lambda:quit_app(icon,None))
     resource=Path(getattr(sys,'_MEIPASS',BASE))/'companion.png'
     icon=pystray.Icon('VATSIM Stream Companion',Image.open(resource).copy(),'VATSIM Stream Companion',menu=pystray.Menu(
         pystray.MenuItem('Open dashboard',open_window(dashboard),default=True),
         pystray.MenuItem('Aircraft Spotlight',open_window(spotlight)),
         pystray.MenuItem('Open settings folder',lambda icon,item: os.startfile(str(DATA))),
+        pystray.MenuItem('Check for updates',lambda icon,item: threading.Thread(target=updater.check,args=(True,),daemon=True).start()),
+        pystray.MenuItem('Version '+VERSION,None,enabled=False),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem('Exit companion',quit_app)))
     def start_tray():
         ready.set()
+        threading.Thread(target=updater.loop,args=(exiting,),daemon=True).start()
         threading.Thread(target=icon.run,daemon=True).start()
     try:
         for target in (server.serve_forever,ptt_worker,worker,airport_worker):
