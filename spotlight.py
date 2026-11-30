@@ -340,7 +340,7 @@ def desktop_main():
     try:
         for target in (server.serve_forever,ptt_worker,worker,airport_worker):
             threading.Thread(target=target,daemon=True).start()
-        webview.start(start_tray,gui='edgechromium',debug=False)
+        webview.start(start_tray,gui='edgechromium',debug=False,private_mode=False,storage_path=str(DATA/'webview'))
     finally:
         exiting.set()
         icon.stop()

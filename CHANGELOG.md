@@ -1,3 +1,9 @@
+## V5.1.1
+
+- Restore custom header PTT polling and transitions, theme inheritance, visibility toggles and aspect ratio.
+- Persist desktop webview storage and retain enabled empty layouts.
+- Restore custom ATIS update indication and avoid rebuilding widgets for live data.
+
 # Changelog
 
 ## 5.1.0
