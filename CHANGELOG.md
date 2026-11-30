@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.1
+- Local QR code pairing for mobile control.
+- Correct DTW tower, ground and delivery facility names to Metro; retain Detroit Approach and Departure.
+
 ## 5.0.0
 - Optional LAN mobile controller with pairing, live status, aircraft search, spotlight and appearance controls.
 
