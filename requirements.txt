@@ -3,3 +3,5 @@ certifi
 pystray==0.19.5
 pillow>=10,<13
 pywebview>=5.4,<7
+
+qrcode>=8,<9
