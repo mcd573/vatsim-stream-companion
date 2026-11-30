@@ -9,3 +9,5 @@ The Windows packaged app checks public GitHub releases at startup and every six 
 
 ### Mobile control (5.0)
 Enable Mobile control in the desktop dashboard, select your private LAN IPv4 address, and open the displayed URL on a phone on the same trusted network. Enter the pairing code. Allow Windows Firewall access on private networks only if prompted. HTTP is unencrypted; never forward port 8767. Disable or rotate the code to revoke access. Access is off after restart. OBS URLs are unchanged.
+
+Scan the desktop Mobile control QR code to open and pair automatically. The QR contains the current pairing credential; keep it off-stream and rotate it if exposed.
