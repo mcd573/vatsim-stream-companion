@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.3.2
+- Harden automatic installer startup, file-lock retries, rollback and restart; add update logs.
+
 ## 4.3.1
 - Maintenance release to validate automatic update installation.
 
