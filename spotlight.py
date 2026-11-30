@@ -110,10 +110,64 @@ def snapshot():
     if not p:return dict(s,error='AIRCRAFT NOT ONLINE')
     f=p.get('flight_plan') or {}; a=airports.get(str(f.get('departure','')).upper());b=airports.get(str(f.get('arrival','')).upper());total=dist(a,b);remaining=total if s['mode']=='ground' else dist((p.get('latitude'),p.get('longitude')),b)
     return dict(s,pilot=p,remaining=remaining,progress=0 if s['mode']=='ground' else max(0,min(1,1-remaining/total)) if remaining is not None and total else None)
+def mobile_status():
+    with lock:
+        c=next((c for c in full_feed.get('controllers',[]) if str(c.get('cid'))==settings['cid'] and c.get('facility',0)>0),{})
+        call=c.get('callsign','').split('_')
+        codes=set()
+        if len(call)>1:
+            prefix,kind=call[0],call[-1]
+            if kind in ('CTR','FSS'):
+                section=''; ids={prefix,'K'+prefix}; rows=[]
+                for line in raw_db.decode('utf-8-sig',errors='replace').splitlines():
+                    if line.startswith('['):section=line.strip()
+                    p=line.split('|')
+                    if section=='[FIRs]' and len(p)>=3 and p[2].strip()==prefix:ids.add(p[0].strip())
+                    if section=='[Airports]' and len(p)>=7 and p[6].strip()=='0':rows.append(p)
+                for p in rows:
+                    if p[5].strip() in ids:codes.update((p[0].strip(),p[4].strip()))
+            elif kind in ('APP','DEP') and prefix in ('DTW','D21'):
+                codes.update('KDTW KYIP KDET KPTK KARB KTTF KONZ K1D2 K44G K45G K3DA K57D K7D2 K9G2'.split())
+                codes.update(x[1:] for x in list(codes))
+            elif kind in ('APP','DEP','TWR','GND','DEL'):
+                codes={prefix,'K'+prefix} if len(prefix)==3 else {prefix}
+        codes.discard('')
+        counts=[sum(str((p.get('flight_plan') or {}).get(k,'')).strip().upper() in codes for p in pilots) for k in ('departure','arrival')] if codes else [None,None]
+        return dict(controller={k:c.get(k) for k in ('callsign','frequency','logon_time')},feed_ok=bool(feed_ok and time.time()-last_feed<90),counts=counts,state=state.copy(),profiles=sorted(appearance_store['profiles']),appearance=appearance_store['appearance'].copy())
+
+def mobile_action(v):
+    with lock:
+        action=v['action']
+        if action=='spotlight':
+            c=v['callsign'];mode=v['mode']
+            if not isinstance(c,str) or not re.fullmatch(r'[A-Z0-9]{1,16}',c) or mode not in ('ground','flight'):raise ValueError()
+            state.update(callsign=c,mode=mode,visible=True,demo=False)
+        elif action=='clear':state.update(visible=False,demo=False)
+        elif action in ('profile','toggle'):
+            a=appearance_store['appearance'].copy()
+            if action=='profile':a=appearance_store['profiles'][v['name']].copy()
+            else:
+                if v['name'] not in ('showAtis','showTimer','eta') or type(v['value']) is not bool:raise ValueError()
+                a[v['name']]=v['value']
+            updated=dict(appearance_store,appearance=validate_appearance(a))
+            tmp=DATA/'appearance.tmp';tmp.write_text(json.dumps(updated,indent=2));tmp.replace(DATA/'appearance.json');appearance_store.update(updated)
+        else:raise ValueError()
+
+def mobile_search(v):
+    q=v['query'].upper()
+    if not re.fullmatch(r'[A-Z0-9]{1,16}',q):raise ValueError()
+    with lock:return sorted(p['callsign'] for p in pilots if q in p.get('callsign',''))[:30]
+
+from mobile import Mobile
+mobile=Mobile(mobile_status,mobile_action,mobile_search)
+
 class Handler(BaseHTTPRequestHandler):
     def send(self,data,kind='application/json',status=200):
         self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
     def do_GET(self):
+        if self.path=='/mobile-config':
+            if self.headers.get('Host')!='127.0.0.1:8766':self.send(b'{}',status=403);return
+            self.send(json.dumps(mobile.info()).encode());return
         if self.path=='/appearance':
             with lock:data=json.dumps(appearance_store).encode()
             self.send(data);return
@@ -133,6 +187,14 @@ class Handler(BaseHTTPRequestHandler):
         if name:self.send((ROOT/name).read_bytes(),'text/html; charset=utf-8')
         else:self.send(b'Not found','text/plain',404)
     def do_POST(self):
+        if self.path=='/mobile-config':
+            if self.headers.get('Host')!='127.0.0.1:8766' or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<4096
+                v=json.loads(self.rfile.read(n));assert type(v['enabled']) is bool
+                self.send(json.dumps(mobile.configure(v['enabled'],v.get('address',''))).encode())
+            except (OSError,ValueError,AssertionError,KeyError,TypeError) as e:self.send(json.dumps({'error':str(e)}).encode(),status=400)
+            return
         if self.path not in ('/state','/browser-feed','/settings','/ptt-settings','/appearance') or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
         if self.path=='/appearance':
             try:
@@ -251,6 +313,7 @@ def desktop_main():
     finally:
         exiting.set()
         icon.stop()
+        mobile.configure(False)
         server.shutdown();server.server_close()
 
 if __name__=='__main__':
