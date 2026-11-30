@@ -111,7 +111,7 @@ function facilityDisplayName(c, data){
  const facilityBySuffix={FSS:"Flight Service",DEL:"Delivery",GND:"Ground",TWR:"Tower",APP:"Approach",DEP:"Departure",CTR:"Center"};
  const type=facilityBySuffix[suffix]||facilityById[Number(c.facility)]||"ATC";
  if(type==="Center") return CENTER_NAMES[prefix]||((prefix?prefix+" ":"")+"Center");
- const airport=AIRPORT_NAMES[prefix];
+ const airport=prefix==="DTW"&&["Tower","Ground","Delivery"].includes(type)?"Metro":AIRPORT_NAMES[prefix];
  if(airport) return airport+" "+type;
  // For non-US and less common positions, keep the callsign prefix visible
  // rather than displaying the generic facility class alone.
