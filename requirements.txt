@@ -1,0 +1,4 @@
+pyinstaller>=6.11,<7
+certifi
+pystray==0.19.5
+pillow>=10,<13
