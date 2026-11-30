@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.3.1
+- Maintenance release to validate automatic update installation.
+
 ## 4.3.0
 - Opt-in stable release updates with startup and periodic checks, tray check, release notes, checksum validation and managed-file backup.
 
