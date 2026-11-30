@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VATSIM ATC Header - Vaporwave</title><style>
+:root{--text:#fff7ff;--muted:#d5b8ed;--pink:var(--custom-primary,#ff65c3);--cyan:var(--custom-header-cyan,#55f5f0);--purple:var(--custom-purple,#a879ff);--line:rgba(255,130,224,.34);font-family:Inter,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;color:var(--text)}
+.header{display:none;width:100%;min-height:100px;padding:15px 32px;background:linear-gradient(100deg,rgba(25,8,48,.96),rgba(54,15,77,.94) 48%,rgba(10,33,67,.96));border-bottom:2px solid var(--pink);box-shadow:0 7px 30px rgba(255,54,190,.18),0 0 24px rgba(79,239,255,.12);align-items:center;gap:30px;position:relative}
+.header:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--pink),var(--purple),var(--cyan))}
+.brand{display:flex;flex-direction:column;gap:6px;min-width:180px}.eyebrow,.label{font-size:10px;letter-spacing:.2em;font-weight:900;color:var(--muted)}
+.brandline{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:900;letter-spacing:.15em;text-shadow:0 0 12px rgba(255,101,195,.55)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.details{display:flex;align-items:center;gap:0;flex:1;min-width:0}.item{display:flex;flex-direction:column;gap:6px;padding:0 28px;border-left:1px solid var(--line);min-width:0}
+.callsign{font-size:28px;line-height:1;font-weight:950;letter-spacing:.045em;white-space:nowrap;color:#fff;text-shadow:0 0 14px rgba(255,101,195,.42)}
+.facility{font-size:17px;line-height:1.15;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frequency{font-size:31px;line-height:1;font-weight:950;letter-spacing:.025em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--cyan);text-shadow:0 0 14px rgba(85,245,240,.5)}
+.mhz{font-size:11px;margin-left:5px;color:var(--muted);letter-spacing:.1em}
+.network{margin-left:auto;text-align:right;min-width:130px}.network .label{margin-bottom:7px}.network-name{font-size:12px;font-weight:900;letter-spacing:.13em;color:var(--pink);text-shadow:0 0 10px rgba(255,101,195,.5)}
+.offline{display:none;width:100%;padding:18px 32px;background:rgba(25,8,48,.94);border-bottom:2px solid var(--pink);color:var(--muted);font-size:12px;letter-spacing:.12em;font-weight:850}
+.setup{display:none;width:min(440px,94vw);margin:10px;padding:22px;border:1px solid var(--line);border-radius:12px;background:rgba(25,8,48,.98);box-shadow:0 0 28px rgba(255,54,190,.2)}
+.setup h1{margin:0 0 8px;font-size:20px}.setup p{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
+label{display:block;margin:12px 0 6px;font-size:12px;color:var(--muted);font-weight:700}input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(168,121,255,.12);color:var(--text);font-size:16px}
+button{margin-top:15px;padding:11px 14px;border:0;border-radius:8px;background:linear-gradient(100deg,var(--pink),var(--purple),var(--cyan));color:#200a38;font-weight:950;cursor:pointer}
+.hint,.error{margin-top:12px;font-size:11px;line-height:1.45;color:var(--muted)}.error{color:#ffc0dc}
+@media(max-width:760px){.header{padding:12px 16px;gap:14px;min-height:82px}.brand{min-width:112px}.eyebrow,.label{font-size:8px}.brandline{font-size:11px}.item{padding:0 12px}.callsign,.frequency{font-size:21px}.facility{font-size:13px}.network{min-width:75px}.network-name{font-size:9px}}
+.atis{display:flex;gap:18px;align-items:center}.atis-code{font-size:28px;font-weight:950;line-height:1.05}.atis-part{display:flex;flex-direction:column;gap:5px}.atis-dep{color:var(--pink)}.atis-arr{color:var(--cyan)}.settings{position:absolute;right:7px;top:5px;background:none;color:var(--muted);padding:0;margin:0;font-size:15px}.settings-panel{position:absolute;inset:0;z-index:5;background:var(--custom-background,#120d2b);padding:12px 24px;display:none;align-items:center;gap:16px}.settings-panel input{width:200px}.settings-panel button{margin:0}.settings-panel label{margin:0}.settings-panel .error{margin:0}
+.setup{width:100%;height:110px;margin:0;padding:10px 24px;border-radius:0}.setup h1,.setup p,.setup .hint{display:none}.setup label{display:inline-block;margin:0 12px 0 0}.setup input{width:220px}.setup button{margin:0 0 0 12px}.setup .error{margin-top:6px}.header{gap:22px}.item{padding:0 22px}.network .label{margin-bottom:4px}.session{margin-top:5px;font-size:15px;font-weight:800;color:var(--cyan);font-variant-numeric:tabular-nums;letter-spacing:.08em}.session small{font-size:9px;color:var(--muted);margin-right:7px}.wind-value{font-size:23px;font-weight:850;color:var(--cyan);white-space:nowrap;font-variant-numeric:tabular-nums}.wind-source{font-size:9px;color:var(--muted);letter-spacing:.1em}.wind-item{min-width:205px}.wind-row{display:flex;align-items:center;gap:8px}.wind-compass{width:66px;height:66px;flex:none}.wind-item{min-width:250px;gap:0}.wind-value{font-size:19px}.header{height:110px;padding-top:8px;padding-bottom:8px}.wind-item .label{margin-bottom:0}
+.atis-flash{animation:atisPulse 1s ease-in-out 5}.atis-notice{color:#f4efff!important;text-shadow:0 0 8px var(--custom-purple,#a879ff);white-space:nowrap}@keyframes atisPulse{0%,100%{filter:none}50%{filter:drop-shadow(0 0 9px currentColor);background:#a879ff22}}@media(prefers-reduced-motion:reduce){.atis-flash{animation:none;text-shadow:0 0 8px currentColor}}
+.details{justify-content:space-evenly}.details .item{flex:1;align-items:center;padding:0 24px}.callsign,.frequency{font-size:40px}.atis-code{font-size:36px}.atis{gap:28px}.label{font-size:13px}.network{min-width:210px}.network-name{font-size:16px}.session{font-size:22px}.session small{font-size:11px}
+
+/* 1920px layout: reserve the central 600px for channel branding. */
+.header{display:none;grid-template-columns:310px 310px minmax(600px,1fr) 300px 300px;gap:0;padding:8px 32px;align-items:center}
+.header .brand{display:none}.header .details{display:contents}.header .details .item{min-width:0;padding:0 14px;border-left:0;align-items:center}.header .details .item:nth-child(1){grid-column:1}.header .details .item:nth-child(2){grid-column:2;border-left:1px solid var(--line)}.header .details .item:nth-child(3){grid-column:4}.header .network{grid-column:5;margin:0;padding-left:18px;border-left:1px solid var(--line);min-width:0}.header .callsign{font-size:34px}.header .frequency{font-size:40px}
+.header .network{text-align:center;padding:0 18px}.header .session{margin:0;font-size:36px;line-height:1.2;white-space:nowrap}
+.header .network .label{margin-bottom:6px}
+#frequency{transition:color 100ms ease,text-shadow 150ms ease}#frequency.ptt-active{color:var(--custom-primary,#ff65c3)!important;text-shadow:0 0 8px var(--custom-primary,#ff65c3),0 0 20px var(--custom-primary,#ff65c3),0 0 32px #ff65c388!important}
+</style></head>
+<body>
+<div id="header" class="header" aria-live="polite">
+ <div class="brand"><div class="eyebrow">LIVE AIR TRAFFIC CONTROL</div><div class="brandline"><span class="dot"></span><span>VATSIM</span></div></div>
+ <div class="details">
+  <div class="item"><div class="label">CALLSIGN</div><div id="callsign" class="callsign">---</div></div>
+  
+  <div class="item"><div class="label">FREQUENCY</div><div><span id="frequency" class="frequency">---</span><span class="mhz">MHz</span></div></div>
+  <div class="item"><div id="atis-field" class="label">ATIS</div><div id="atis" class="atis">—</div></div>
+  
+ </div>
+ <div class="network"><div class="label">SESSION TIME</div><div class="session"><span id="session">--:--:--</span></div></div>
+ <button id="settings" class="settings" title="ATIS airport settings">⚙</button>
+</div>
+<div id="atis-settings" class="settings-panel"><label for="airport">ATIS airport override<br>Blank = automatic</label><input id="airport" placeholder="KDTW" maxlength="4"><button id="airport-save">Save</button><button id="airport-cancel">Cancel</button><span id="airport-error" class="error"></span></div>
+<div id="offline" class="offline">VATSIM · NOT CONNECTED AS ATC</div>
+<div id="setup" class="setup"><h1>VATSIM ATC Header</h1><p>Enter your VATSIM CID. Your active controller position and frequency will appear in the top banner.</p><label for="cid">VATSIM CID</label><input id="cid" inputmode="numeric" autocomplete="off" placeholder="e.g. 1234567"><button id="save">Save CID &amp; start</button><div class="hint">Your CID is saved in this browser if local storage is available.</div><div id="error" class="error"></div></div>
+
+<script src="/appearance.js"></script><script> (async()=>{const config=await(await fetch("/settings")).json();localStorage.setItem("vatsim_atc_cid",config.cid);localStorage.setItem("vatsim_atis_airport",config.airport);setInterval(async()=>{try{const c=await(await fetch("/settings")).json();if((c.cid!==config.cid||c.airport!==config.airport))location.reload()}catch(e){}},2000);
+(() => {
+"use strict";
+const FEED="/feed",POLL_MS=20000,$=id=>document.getElementById(id);
+let cid="",timer=null,busy=false,override="",lastData=null,lastController=null;
+try{override=localStorage.getItem("vatsim_atis_airport")||""}catch(e){}
+let sessionStart=NaN;
+function tickSession(){const seconds=Math.max(0,Math.floor((Date.now()-sessionStart)/1000));$("session").textContent=Number.isFinite(seconds)?[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":"):"--:--:--";}
+setInterval(tickSession,1000);
+let atisPrevious=null, atisNoticeTimer=null;
+function resetAtisNotice(){atisPrevious=null;clearTimeout(atisNoticeTimer);}
+function detectAtisChange(airport,codes,session){
+ const key=JSON.stringify([airport.length===3?'K'+airport:airport,session]);
+ const current=Object.fromEntries(Object.entries(codes).map(([k,v])=>[k,v.letter]));
+ const changed=atisPrevious?.key===key?Object.keys(current).filter(k=>atisPrevious.current[k]&&atisPrevious.current[k]!==current[k]):[];
+ atisPrevious={key,current};return changed;
+}
+function notifyAtis(changed){
+ clearTimeout(atisNoticeTimer);if(!changed.length)return;
+ const label=$("atis-field"), original=label.textContent;
+ label.textContent="ATIS UPDATED";label.classList.add("atis-notice");
+ atisNoticeTimer=setTimeout(()=>{label.textContent=original;label.classList.remove("atis-notice");document.querySelectorAll(".atis-flash").forEach(e=>e.classList.remove("atis-flash"));},(window.appearance?.atis??5)*1000);
+}
+function renderAtis(c,data){
+ const prefix=String(c.callsign||"").toUpperCase().split("_")[0];
+ const center=Number(c.facility)===6||/_CTR$/i.test(c.callsign||"");
+ const airport=override||(!center?prefix:"");
+ const aliases=new Set([airport]);
+ if(/^[A-Z]{3}$/.test(airport))aliases.add("K"+airport);
+ if(/^K[A-Z]{3}$/.test(airport))aliases.add(airport.slice(1));
+ $("atis-field").textContent=airport?(airport.length===3?"K"+airport:airport)+" · ATIS":"ATIS · SELECT AIRPORT";
+ const codes={},stations=[];
+ for(const a of (Array.isArray(data.atis)?data.atis:[])){
+  const parts=String(a.callsign||"").toUpperCase().split("_");
+  if(!airport||!aliases.has(parts[0])||parts.at(-1)!=="ATIS")continue;
+  stations.push(a);
+  const letter=String(a.atis_code||"").toUpperCase();if(!/^[A-Z]$/.test(letter))continue;
+  const type=parts.includes("D")||parts.includes("DEP")?"DEP":parts.includes("A")||parts.includes("ARR")?"ARR":"ATIS";
+  if(!codes[type]||Date.parse(a.last_updated||0)>Date.parse(codes[type].last_updated||0))codes[type]={letter,last_updated:a.last_updated};
+ }
+ const changed=detectAtisChange(airport,codes,String(c.cid||"")+":"+String(c.logon_time||""));
+ $("atis-field").classList.remove("atis-notice");
+ const el=$("atis");el.replaceChildren();
+ for(const type of ["DEP","ARR","ATIS"]){if(!codes[type])continue;const part=document.createElement("div");part.className="atis-part "+(type==="DEP"?"atis-dep":"atis-arr");const label=document.createElement("span");label.className="label";label.textContent=type;const value=document.createElement("span");value.className="atis-code";value.textContent=codes[type].letter;part.append(label,value);if(changed.includes(type))part.classList.add("atis-flash");el.append(part);}
+ if(!el.children.length)el.textContent="—";
+ notifyAtis(changed);
+ 
+}
+$("settings").onclick=()=>{$("airport").value=override;$("airport-error").textContent="";$("atis-settings").style.display="flex";};
+$("airport-cancel").onclick=()=>{$("atis-settings").style.display="none";};
+$("airport-save").onclick=()=>{const v=$("airport").value.trim().toUpperCase();if(v&&!/^[A-Z]{3,4}$/.test(v)){$("airport-error").textContent="Enter a 3- or 4-letter airport code.";return;}override=v;try{localStorage.setItem("vatsim_atis_airport",v)}catch(e){}$("atis-settings").style.display="none";if(lastController&&lastData)renderAtis(lastController,lastData);};
+const AIRPORT_NAMES = {"ATL": "Atlanta", "BOS": "Boston", "BWI": "Baltimore", "CLT": "Charlotte", "CLE": "Cleveland", "CMH": "Columbus", "CVG": "Cincinnati", "DCA": "Washington", "DEN": "Denver", "DFW": "Dallas-Fort Worth", "DTW": "Detroit", "EWR": "Newark", "FLL": "Fort Lauderdale", "HNL": "Honolulu", "IAH": "Houston", "IAD": "Washington", "JAX": "Jacksonville", "JFK": "New York", "LAS": "Las Vegas", "LAX": "Los Angeles", "LGA": "New York", "MCO": "Orlando", "MCI": "Kansas City", "MDW": "Chicago", "MEM": "Memphis", "MIA": "Miami", "MKE": "Milwaukee", "MSP": "Minneapolis", "MSY": "New Orleans", "OAK": "Oakland", "ONT": "Ontario", "ORD": "Chicago", "PDX": "Portland", "PHL": "Philadelphia", "PHX": "Phoenix", "PIT": "Pittsburgh", "RDU": "Raleigh-Durham", "SAN": "San Diego", "SAT": "San Antonio", "SDF": "Louisville", "SEA": "Seattle", "SFO": "San Francisco", "SJC": "San Jose", "SLC": "Salt Lake City", "SMF": "Sacramento", "STL": "St. Louis", "TPA": "Tampa", "TUL": "Tulsa"};
+const CENTER_NAMES = {"ZAB": "Albuquerque Center", "ZAN": "Anchorage Center", "ZAU": "Chicago Center", "ZBW": "Boston Center", "ZDC": "Washington Center", "ZDV": "Denver Center", "ZFW": "Fort Worth Center", "ZHU": "Houston Center", "ZID": "Indianapolis Center", "ZJX": "Jacksonville Center", "ZKC": "Kansas City Center", "ZLA": "Los Angeles Center", "ZLC": "Salt Lake Center", "ZMA": "Miami Center", "ZME": "Memphis Center", "ZMP": "Minneapolis Center", "ZNY": "New York Center", "ZOA": "Oakland Center", "ZOB": "Cleveland Center", "ZSE": "Seattle Center", "ZTL": "Atlanta Center", "ZHN": "Honolulu Center"};
+
+function facilityDisplayName(c, data){
+ const parts=String(c.callsign||"").toUpperCase().split("_").filter(Boolean);
+ const prefix=parts[0]||"";
+ const suffix=parts[parts.length-1]||"";
+ const facilityById={1:"Flight Service",2:"Delivery",3:"Ground",4:"Tower",5:"Approach",6:"Center"};
+ const facilityBySuffix={FSS:"Flight Service",DEL:"Delivery",GND:"Ground",TWR:"Tower",APP:"Approach",DEP:"Departure",CTR:"Center"};
+ const type=facilityBySuffix[suffix]||facilityById[Number(c.facility)]||"ATC";
+ if(type==="Center") return CENTER_NAMES[prefix]||((prefix?prefix+" ":"")+"Center");
+ const airport=AIRPORT_NAMES[prefix];
+ if(airport) return airport+" "+type;
+ // For non-US and less common positions, keep the callsign prefix visible
+ // rather than displaying the generic facility class alone.
+ if(prefix) return prefix+" "+type;
+ const f=(data.facilities||[]).find(x=>Number(x.id)===Number(c.facility));
+ return f ? f.long_name : "Air Traffic Control";
+}
+
+try{cid=new URLSearchParams(location.search).get("cid")||localStorage.getItem("vatsim_atc_cid")||""}
+catch(e){cid=new URLSearchParams(location.search).get("cid")||""}
+function hide(){ $("header").style.display="none";$("offline").style.display="none";$("setup").style.display="none"; }
+function showSetup(msg=""){hide();$("setup").style.display="block";$("cid").value=cid;$("error").textContent=msg;}
+function showOffline(msg){resetAtisNotice();sessionStart=NaN;lastController=null;lastData=null;hide();$("offline").textContent=msg;$("offline").style.display="block";}
+function showController(c,facility){
+ sessionStart=Date.parse(c.logon_time||"");tickSession();
+ hide();$("callsign").textContent=c.callsign||"ATC";
+ $("frequency").textContent=c.frequency||"---";$("header").style.display="grid";
+}
+async function refresh(){
+ if(!cid||busy)return;busy=true;
+ try{
+  const response=await fetch(FEED,{cache:"no-store",mode:"cors"});
+  if(!response.ok)throw new Error("HTTP "+response.status+" from VATSIM data feed");
+  const data=await response.json();
+  if(!Array.isArray(data.controllers))throw new Error("Unexpected VATSIM feed response");
+  const matches=data.controllers.filter(c=>String(c.cid)===String(cid));
+  if(!matches.length)showOffline("VATSIM · NOT CONNECTED AS ATC");
+  else{
+   matches.sort((a,b)=>Date.parse(b.last_updated||0)-Date.parse(a.last_updated||0));
+   const c=matches[0],f=(data.facilities||[]).find(x=>Number(x.id)===Number(c.facility));
+   lastController=c;lastData=data;renderAtis(c,data);showController(c,facilityDisplayName(c,data));
+  }
+ }catch(e){console.error("VATSIM overlay:",e);showOffline("VATSIM DATA FEED ERROR · "+(e.message||"Unknown error"));}
+ finally{busy=false;}
+}
+$("save").addEventListener("click",()=>{
+ const v=$("cid").value.trim();
+ if(!/^\d{1,10}$/.test(v)){showSetup("Please enter a numeric VATSIM CID.");return;}
+ cid=v;try{localStorage.setItem("vatsim_atc_cid",cid)}catch(e){}
+ refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,POLL_MS);
+});
+if(!cid)showSetup();else{refresh();timer=setInterval(refresh,POLL_MS);}
+})();
+})().catch(console.error);</script>
+<script>(()=>{const el=document.getElementById('frequency');let last=0;let busy=false;function clear(){el.classList.remove('ptt-active')}async function poll(){if(busy)return;busy=true;const ac=new AbortController();const timeout=setTimeout(()=>ac.abort(),500);try{const r=await fetch('/ptt',{cache:'no-store',signal:ac.signal});if(!r.ok)throw Error();const s=await r.json();last=Date.now();el.classList.toggle('ptt-active',s.available===true&&s.active===true)}catch(e){clear()}finally{clearTimeout(timeout);busy=false;setTimeout(poll,50)}}setInterval(()=>{if(Date.now()-last>600)clear()},100);poll()})()</script></body></html>
