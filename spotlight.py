@@ -1,0 +1,216 @@
+import sys, shutil, os, ctypes, ssl, re, gzip, json, time, threading, urllib.request, math, webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+BASE = Path(sys.executable if getattr(sys, 'frozen', False) else __file__).resolve().parent
+ROOT = BASE / 'web'
+DATA = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / '.local' / 'share'))) / 'VATSIM Stream Companion'
+DATA.mkdir(parents=True, exist_ok=True)
+for filename in ('settings.json', 'appearance.json'):
+    if not (DATA / filename).exists() and (BASE / filename).is_file():
+        shutil.copy2(BASE / filename, DATA / filename)
+if not all((ROOT / name).is_file() for name in ('dashboard.html','header.html','vertical.html','traffic.html','overlay.html','control.html','appearance.js','appearance-ui.js')):
+    
+    if os.name=='nt':ctypes.windll.user32.MessageBoxW(None,'Missing web files. Keep the web folder beside the executable.','VATSIM Stream Companion',0x10)
+    raise SystemExit(1)
+full_feed={}; raw_db=b""
+settings={"cid":"","airport":"","ptt_enabled":True,"ptt_key":"F20"}
+try: settings.update(json.loads((DATA/"settings.json").read_text()))
+except (OSError,ValueError): pass
+APPEARANCE_DEFAULTS = {'primary': '#ff65c3', 'secondary': '#55ddf5', 'purple': '#a879ff', 'background': '#120d2b', 'font': 'Original', 'opacity': 100, 'glow': 100, 'tx': '#ff65c3', 'transition': 150, 'rotation': 8, 'eta': True, 'fade': 350, 'scroll': 12, 'atis': 5, 'atisGlow': 100, 'border': 6, 'headerSize': 100, 'mobileSize': 100, 'showAtis': True, 'showTimer': True}
+appearance_store={'appearance':dict(APPEARANCE_DEFAULTS),'profiles':{}}
+def validate_appearance(v):
+    if not isinstance(v,dict):raise ValueError('Invalid appearance')
+    out=dict(APPEARANCE_DEFAULTS)
+    for k,d in out.items():
+        x=v.get(k,d)
+        if isinstance(d,bool):assert type(x) is bool
+        elif isinstance(d,int):
+            lo,hi={'opacity':(0,100),'glow':(0,100),'transition':(0,1000),'rotation':(2,60),'fade':(0,2000),'scroll':(3,60),'atis':(1,20),'atisGlow':(0,100),'border':(1,12),'headerSize':(80,110),'mobileSize':(80,110)}[k]
+            assert type(x) is int and lo<=x<=hi
+        elif k=='font':assert x in ('Original','Rajdhani','Orbitron','Barlow Condensed','Share Tech Mono','Segoe UI','Consolas','Arial')
+        else:assert isinstance(x,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',x)
+        out[k]=x
+    return out
+def validate_store(v):
+    profiles=v.get('profiles',{});assert isinstance(profiles,dict) and len(profiles)<=50
+    assert all(isinstance(k,str) and 0<len(k)<=60 for k in profiles)
+    return {'appearance':validate_appearance(v['appearance']),'profiles':{k:validate_appearance(a) for k,a in profiles.items()}}
+try:appearance_store=validate_store(json.loads((DATA/'appearance.json').read_text()))
+except Exception:pass
+state={'callsign':'','mode':'flight','visible':False,'demo':False}
+lock=threading.Lock(); pilots=[]; airports={}; feed_ok=False; feed_error="Waiting for first feed response"; last_feed=0
+
+ptt = {'active':False,'available':False,'error':'Starting input listener'}
+def ptt_worker():
+    if os.name != 'nt':
+        ptt.update(active=False,available=False,error='PTT requires Windows');return
+    try:
+        get_key=ctypes.windll.user32.GetAsyncKeyState
+        get_key.argtypes=[ctypes.c_int];get_key.restype=ctypes.c_short
+        while True:
+            key=settings.get('ptt_key','F20')
+            vk=0x70+int(key[1:])-1
+            active=bool(get_key(vk)&0x8000) and settings.get('ptt_enabled',True)
+            with lock:ptt.update(active=active,available=True,error='')
+            time.sleep(.015)
+    except Exception as e:
+        with lock:ptt.update(active=False,available=False,error=str(e))
+
+def fetch(url):
+    try:return fetch_with_context(url,ssl.create_default_context())
+    except urllib.error.URLError:
+        try:import certifi
+        except ImportError:raise
+        return fetch_with_context(url,ssl.create_default_context(cafile=certifi.where()))
+def fetch_with_context(url,context):
+    with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 AircraftSpotlight/2.0','Accept':'*/*','Accept-Encoding':'identity'}),timeout=12,context=context) as r:
+        data=r.read();return gzip.decompress(data) if data.startswith(b'\x1f\x8b') else data
+def worker():
+    global pilots,feed_ok,feed_error,last_feed,full_feed
+    while True:
+        try:
+            data=json.loads(fetch('https://data.vatsim.net/v3/vatsim-data.json'))
+            if not isinstance(data.get('pilots'),list):raise ValueError('Missing pilots list')
+            with lock:full_feed=data;pilots=data['pilots'];feed_ok=True;feed_error='';last_feed=time.time()
+        except Exception as e:
+            with lock:feed_ok=False;feed_error=str(e)
+            print('VATSIM feed:',repr(e),flush=True)
+        time.sleep(15)
+def airport_worker():
+    global airports,raw_db
+    while True:
+        if not airports:
+            try:
+                section=''; db={}
+                raw_db=fetch('https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/VATSpy.dat')
+                for line in raw_db.decode('utf-8-sig').splitlines():
+                    if line.startswith('['):section=line.strip()
+                    if section!='[Airports]' or line.startswith(';'):continue
+                    p=line.split('|')
+                    if len(p)>=7 and p[6].strip()=='0':
+                        try:db[p[0].strip().upper()]=(float(p[2]),float(p[3]))
+                        except ValueError:pass
+                airports=db
+            except Exception as e:print("Airport database:",e,flush=True)
+        time.sleep(60)
+def dist(a,b):
+    if not a or not b:return None
+    try:
+        x,y=map(math.radians,a);u,v=map(math.radians,b)
+        return 3440.065*2*math.asin(min(1,math.sqrt(math.sin((u-x)/2)**2+math.cos(x)*math.cos(u)*math.sin((v-y)/2)**2)))
+    except (TypeError,ValueError):return None
+def snapshot():
+    with lock:s=state.copy()
+    s.update(feed_ok=feed_ok,feed_error=feed_error,airport_count=len(airports))
+    if not s['visible']:return s
+    if s['demo']:
+        s.update(pilot={'callsign':'DAL1248','altitude':18000,'groundspeed':310,'flight_plan':{'departure':'KATL','arrival':'KDTW','altitude':'35000','cruise_tas':'450','route':'POUNC J43 VXV J91'}},remaining=82 if s['mode']=='flight' else 515,progress=.84 if s['mode']=='flight' else 0);return s
+    if not last_feed or time.time()-last_feed>90:return dict(s,error='VATSIM DATA UNAVAILABLE')
+    p=next((p for p in pilots if p.get('callsign')==s['callsign']),None)
+    if not p:return dict(s,error='AIRCRAFT NOT ONLINE')
+    f=p.get('flight_plan') or {}; a=airports.get(str(f.get('departure','')).upper());b=airports.get(str(f.get('arrival','')).upper());total=dist(a,b);remaining=total if s['mode']=='ground' else dist((p.get('latitude'),p.get('longitude')),b)
+    return dict(s,pilot=p,remaining=remaining,progress=0 if s['mode']=='ground' else max(0,min(1,1-remaining/total)) if remaining is not None and total else None)
+class Handler(BaseHTTPRequestHandler):
+    def send(self,data,kind='application/json',status=200):
+        self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
+    def do_GET(self):
+        if self.path=='/appearance':
+            with lock:data=json.dumps(appearance_store).encode()
+            self.send(data);return
+        if self.path=='/appearance.js':self.send((ROOT/'appearance.js').read_bytes(),'application/javascript');return
+        if self.path=='/appearance-ui.js':self.send((ROOT/'appearance-ui.js').read_bytes(),'application/javascript');return
+        if self.path=='/ptt':
+            with lock: value=dict(ptt)
+            self.send(json.dumps(value).encode());return
+        if self.path=='/settings':self.send(json.dumps(settings).encode());return
+        if self.path=='/feed':self.send(json.dumps(full_feed).encode(),status=200 if last_feed and time.time()-last_feed<90 else 503);return
+        if self.path=='/airports':self.send(raw_db,'text/plain',200 if raw_db else 503);return
+        if self.path=='/dashboard-status':
+            c=next((c for c in full_feed.get('controllers',[]) if str(c.get('cid'))==settings['cid'] and c.get('facility',0)>0),{})
+            self.send(json.dumps(dict(controller=c,feed_ok=feed_ok,feed_error=feed_error,airport_count=len(airports))).encode());return
+        if self.path=='/state':self.send(json.dumps(snapshot()).encode());return
+        name={'/':'dashboard.html','/control':'dashboard.html','/overlay':'overlay.html','/header':'header.html','/vertical':'vertical.html','/traffic':'traffic.html','/spotlight-control':'control.html'}.get(self.path)
+        if name:self.send((ROOT/name).read_bytes(),'text/html; charset=utf-8')
+        else:self.send(b'Not found','text/plain',404)
+    def do_POST(self):
+        if self.path not in ('/state','/browser-feed','/settings','/ptt-settings','/appearance') or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
+        if self.path=='/appearance':
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<100000
+                v=validate_store(json.loads(self.rfile.read(n)))
+                with lock:
+                    tmp=DATA/'appearance.tmp';tmp.write_text(json.dumps(v,indent=2));tmp.replace(DATA/'appearance.json');appearance_store.update(v)
+                self.send(b'{}')
+            except Exception:self.send(b'{}',status=400)
+            return
+        if self.path=='/ptt-settings':
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<4096
+                v=json.loads(self.rfile.read(n));assert type(v['ptt_enabled']) is bool;assert re.fullmatch(r'F(?:[1-9]|1[0-9]|2[0-4])',v['ptt_key'])
+                with lock:
+                    updated=dict(settings,ptt_enabled=v['ptt_enabled'],ptt_key=v['ptt_key']);(DATA/'settings.json').write_text(json.dumps(updated));settings.update(updated)
+                self.send(b'{}')
+            except Exception:self.send(b'{}',status=400)
+            return
+        if self.path=='/settings':
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<4096
+                v=json.loads(self.rfile.read(n));assert re.fullmatch(r'\d{1,10}',v['cid']);assert re.fullmatch(r'(?:[A-Z]{3,4})?',v['airport'])
+                with lock:
+                    v=dict(settings,cid=v['cid'],airport=v['airport']);(DATA/'settings.json').write_text(json.dumps(v));settings.update(v)
+                self.send(b'{}')
+            except Exception:self.send(b'{}',status=400)
+            return
+        if self.path=='/browser-feed':
+            global pilots,last_feed,feed_ok,feed_error,full_feed
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<20000000
+                data=json.loads(self.rfile.read(n));assert all(isinstance(data.get(k),list) for k in ('pilots','controllers','atis'))
+                with lock:full_feed=data;pilots=data['pilots'];last_feed=time.time();feed_ok=True;feed_error=''
+                self.send(b'{}')
+            except Exception:self.send(b'{}',status=400)
+            return
+        try:
+            n=int(self.headers.get('Content-Length',0));assert 0<n<4096
+            s=json.loads(self.rfile.read(n));c=str(s.get('callsign','')).strip().upper();assert len(c)<=16 and (not c or c.isalnum());assert s['mode'] in ('ground','flight')
+            with lock:state.update(callsign=c,mode=s['mode'],visible=bool(s['visible']),demo=bool(s.get('demo')))
+            self.send(b'{}')
+        except Exception:self.send(b'{}',status=400)
+    def log_message(self,*args):pass
+def desktop_main():
+    import logging
+    import pystray
+    from PIL import Image
+    logging.basicConfig(filename=str(DATA/'companion.log'), level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
+    server=ThreadingHTTPServer(('127.0.0.1',8766),Handler)
+    server.daemon_threads=True
+    def open_page(path):
+        return lambda icon, item: webbrowser.open('http://127.0.0.1:8766'+path)
+    def quit_app(icon, item):
+        icon.stop()
+    def setup(icon):
+        icon.visible=True
+        if '--minimized' not in sys.argv:
+            webbrowser.open('http://127.0.0.1:8766/control')
+    try:
+        for target in (server.serve_forever,ptt_worker,worker,airport_worker):
+            threading.Thread(target=target,daemon=True).start()
+        resource=Path(getattr(sys,'_MEIPASS',BASE))/'companion.png'
+        icon=pystray.Icon('VATSIM Stream Companion',Image.open(resource).copy(),'VATSIM Stream Companion',menu=pystray.Menu(
+            pystray.MenuItem('Open dashboard',open_page('/control'),default=True),
+            pystray.MenuItem('Aircraft Spotlight',open_page('/spotlight-control')),
+            pystray.MenuItem('Open settings folder',lambda icon,item: os.startfile(str(DATA))),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem('Exit companion',quit_app)))
+        icon.run(setup=setup)
+    finally:
+        server.shutdown();server.server_close()
+
+if __name__=='__main__':
+    try:
+        desktop_main()
+    except Exception as exc:
+        import traceback
+        with (DATA/'companion.log').open('a',encoding='utf-8') as log:log.write(traceback.format_exc())
+        if os.name=='nt':ctypes.windll.user32.MessageBoxW(None,str(exc)+'\nSee companion.log in your settings folder. If already running, exit the existing companion first.','VATSIM Stream Companion',0x10)
+        else:raise
