@@ -11,3 +11,6 @@ The Windows packaged app checks public GitHub releases at startup and every six 
 Enable Mobile control in the desktop dashboard, select your private LAN IPv4 address, and open the displayed URL on a phone on the same trusted network. Enter the pairing code. Allow Windows Firewall access on private networks only if prompted. HTTP is unencrypted; never forward port 8767. Disable or rotate the code to revoke access. Access is off after restart. OBS URLs are unchanged.
 
 Scan the desktop Mobile control QR code to open and pair automatically. The QR contains the current pairing credential; keep it off-stream and rotate it if exposed.
+
+### Overlay Studio (5.1)
+Open Header builder from the sidebar. Choose a preset, drag or resize widgets, edit properties, enable custom header and save. The existing 1920 × 110 OBS source is unchanged. Restore legacy header and save to revert. Refresh existing OBS browser sources once after installing 5.1 to enable future automatic version refresh.
