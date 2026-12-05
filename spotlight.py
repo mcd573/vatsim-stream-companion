@@ -110,6 +110,46 @@ def snapshot():
     if not p:return dict(s,error='AIRCRAFT NOT ONLINE')
     f=p.get('flight_plan') or {}; a=airports.get(str(f.get('departure','')).upper());b=airports.get(str(f.get('arrival','')).upper());total=dist(a,b);remaining=total if s['mode']=='ground' else dist((p.get('latitude'),p.get('longitude')),b)
     return dict(s,pilot=p,remaining=remaining,progress=0 if s['mode']=='ground' else max(0,min(1,1-remaining/total)) if remaining is not None and total else None)
+
+def atis_status():
+    with lock:
+        c=next((c for c in full_feed.get('controllers',[]) if str(c.get('cid'))==settings['cid'] and c.get('facility',0)>0),{})
+        call=c.get('callsign','')
+        config=settings.get('atis_profiles',{}).get(call,{'mode':'auto','airport':'','favorites':[],'interval':15})
+        ok=bool(feed_ok and time.time()-last_feed<90)
+        parts=call.split('_');prefix=parts[0];kind=parts[-1]
+        ids={prefix,'K'+prefix};rows=[];section=''
+        for line in raw_db.decode('utf-8-sig',errors='replace').splitlines():
+            if line.startswith('['):section=line.strip()
+            p=[x.strip() for x in line.split('|')]
+            if section=='[FIRs]' and len(p)>=3 and p[2]==prefix:ids.add(p[0])
+            if section=='[Airports]' and len(p)>=7 and p[6]=='0':rows.append(p)
+        names={p[0]:p[1] for p in rows}
+        aliases={p[4]:p[0] for p in rows if p[4]}
+        if kind in ('CTR','FSS'):codes={p[0] for p in rows if p[5] in ids};scope='Entire FIR / ARTCC'
+        elif kind in ('APP','DEP') and prefix in ('DTW','D21'):
+            codes=set('KDTW KYIP KDET KPTK KARB KTTF KONZ K1D2 K44G K45G K3DA K57D K7D2 K9G2'.split());scope='Estimated Detroit terminal coverage'
+        else:
+            codes={aliases.get(prefix,'K'+prefix if len(prefix)==3 else prefix)} if call else set();scope='Primary airport only'
+        codes.update(config.get('favorites',[]))
+        if config.get('airport'):codes.add(config['airport'])
+        if settings.get('airport'):codes.add(settings['airport'])
+        result={a:dict(code=a,name=names.get(a,a),dep='',arr='',atis='',text=[],inbound=0) for a in codes}
+        if ok and call:
+            for a in full_feed.get('atis',[]):
+                p=str(a.get('callsign','')).upper().split('_');code=aliases.get(p[0],p[0])
+                if code not in result or p[-1]!='ATIS':continue
+                letter=str(a.get('atis_code','')).upper()
+                if not re.fullmatch(r'[A-Z]',letter):continue
+                k='dep' if 'D' in p or 'DEP' in p else 'arr' if 'A' in p or 'ARR' in p else 'atis'
+                result[code][k]=letter
+                result[code]['text'].append(' '.join(a.get('text_atis') or []))
+            for p in pilots:
+                dest=str((p.get('flight_plan') or {}).get('arrival','')).upper()
+                dest=aliases.get(dest,dest)
+                if dest in result:result[dest]['inbound']+=1
+        return dict(callsign=call,feed_ok=ok,scope=scope,config=config,airports=sorted(result.values(),key=lambda a:a['code']))
+
 def mobile_status():
     with lock:
         c=next((c for c in full_feed.get('controllers',[]) if str(c.get('cid'))==settings['cid'] and c.get('facility',0)>0),{})
@@ -171,6 +211,7 @@ class Handler(BaseHTTPRequestHandler):
     def send(self,data,kind='application/json',status=200):
         self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
     def do_GET(self):
+        if self.path=='/atis-management':self.send(json.dumps(atis_status()).encode());return
         if self.path=='/app-version':self.send(json.dumps({'version':VERSION}).encode());return
         if self.path=='/header-layout':
             with lock:data=json.dumps(layout).encode()
@@ -208,6 +249,23 @@ class Handler(BaseHTTPRequestHandler):
         if name:self.send((ROOT/name).read_bytes(),'text/html; charset=utf-8')
         else:self.send(b'Not found','text/plain',404)
     def do_POST(self):
+        if self.path=='/atis-management':
+            if self.headers.get('Host')!='127.0.0.1:8766' or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
+            try:
+                n=int(self.headers.get('Content-Length',0));assert 0<n<16000
+                v=json.loads(self.rfile.read(n));call=v['callsign'];assert re.fullmatch(r'[A-Z0-9_]{1,40}',call)
+                assert v['mode'] in ('auto','manual','rotate','traffic')
+                assert re.fullmatch(r'[A-Z0-9]{0,4}',v['airport'])
+                assert type(v['interval']) is int and 5<=v['interval']<=120
+                assert isinstance(v['favorites'],list) and len(v['favorites'])<=100 and all(re.fullmatch(r'[A-Z0-9]{3,4}',a) for a in v['favorites'])
+                with lock:
+                    profiles=dict(settings.get('atis_profiles',{}));assert call in profiles or len(profiles)<200
+                    profiles[call]={k:v[k] for k in ('mode','airport','interval','favorites')}
+                    updated=dict(settings,atis_profiles=profiles)
+                    tmp=DATA/'settings.tmp';tmp.write_text(json.dumps(updated));tmp.replace(DATA/'settings.json');settings.update(updated)
+                self.send(b'{}')
+            except Exception:self.send(b'{}',status=400)
+            return
         if self.path=='/header-layout':
             if self.headers.get('Host')!='127.0.0.1:8766' or self.headers.get('Origin')!='http://127.0.0.1:8766':self.send(b'{}',status=403);return
             try:
