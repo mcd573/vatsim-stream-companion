@@ -111,7 +111,9 @@ def snapshot():
     f=p.get('flight_plan') or {}; a=airports.get(str(f.get('departure','')).upper());b=airports.get(str(f.get('arrival','')).upper());total=dist(a,b);remaining=total if s['mode']=='ground' else dist((p.get('latitude'),p.get('longitude')),b)
     return dict(s,pilot=p,remaining=remaining,progress=0 if s['mode']=='ground' else max(0,min(1,1-remaining/total)) if remaining is not None and total else None)
 
+_atis_db_cache=(None,[],[])
 def atis_status():
+    global _atis_db_cache
     with lock:
         c=next((c for c in full_feed.get('controllers',[]) if str(c.get('cid'))==settings['cid'] and c.get('facility',0)>0),{})
         call=c.get('callsign','')
@@ -119,11 +121,16 @@ def atis_status():
         ok=bool(feed_ok and time.time()-last_feed<90)
         parts=call.split('_');prefix=parts[0];kind=parts[-1]
         ids={prefix,'K'+prefix};rows=[];section=''
-        for line in raw_db.decode('utf-8-sig',errors='replace').splitlines():
-            if line.startswith('['):section=line.strip()
-            p=[x.strip() for x in line.split('|')]
-            if section=='[FIRs]' and len(p)>=3 and p[2]==prefix:ids.add(p[0])
-            if section=='[Airports]' and len(p)>=7 and p[6]=='0':rows.append(p)
+        if _atis_db_cache[0] is not raw_db:
+            firs=[]
+            for line in raw_db.decode('utf-8-sig',errors='replace').splitlines():
+                if line.startswith('['):section=line.strip()
+                p=[x.strip() for x in line.split('|')]
+                if section=='[FIRs]' and len(p)>=3:firs.append(p)
+                if section=='[Airports]' and len(p)>=7 and p[6]=='0':rows.append(p)
+            _atis_db_cache=(raw_db,rows,firs)
+        _,rows,firs=_atis_db_cache
+        ids.update(p[0] for p in firs if p[2]==prefix)
         names={p[0]:p[1] for p in rows}
         aliases={p[4]:p[0] for p in rows if p[4]}
         if kind in ('CTR','FSS'):codes={p[0] for p in rows if p[5] in ids};scope='Entire FIR / ARTCC'
@@ -132,18 +139,19 @@ def atis_status():
         else:
             codes={aliases.get(prefix,'K'+prefix if len(prefix)==3 else prefix)} if call else set();scope='Primary airport only'
         codes.update(config.get('favorites',[]))
+        codes.update(a.get('airport','') for a in layout.get('items',[]) if a.get('type')=='ATIS' and a.get('airport'))
         if config.get('airport'):codes.add(config['airport'])
         if settings.get('airport'):codes.add(settings['airport'])
         result={a:dict(code=a,name=names.get(a,a),dep='',arr='',atis='',text=[],inbound=0) for a in codes}
         if ok and call:
-            for a in full_feed.get('atis',[]):
+            for a in sorted(full_feed.get('atis',[]),key=lambda a:str(a.get('last_updated',''))):
                 p=str(a.get('callsign','')).upper().split('_');code=aliases.get(p[0],p[0])
                 if code not in result or p[-1]!='ATIS':continue
                 letter=str(a.get('atis_code','')).upper()
                 if not re.fullmatch(r'[A-Z]',letter):continue
                 k='dep' if 'D' in p or 'DEP' in p else 'arr' if 'A' in p or 'ARR' in p else 'atis'
                 result[code][k]=letter
-                result[code]['text'].append(' '.join(a.get('text_atis') or []))
+                result[code]['text'].append(' '.join(str(x) for x in (a.get('text_atis') or [])))
             for p in pilots:
                 dest=str((p.get('flight_plan') or {}).get('arrival','')).upper()
                 dest=aliases.get(dest,dest)
@@ -176,6 +184,18 @@ def mobile_status():
         return dict(controller=dict({k:c.get(k) for k in ('callsign','frequency','logon_time')},name=({'TWR':'Metro Tower','GND':'Metro Ground','DEL':'Metro Delivery','APP':'Detroit Approach','DEP':'Detroit Departure'}.get(call[-1],'') if call[0]=='DTW' else '')),feed_ok=bool(feed_ok and time.time()-last_feed<90),counts=counts,state=state.copy(),profiles=sorted(appearance_store['profiles']),appearance=appearance_store['appearance'].copy())
 
 def mobile_action(v):
+    if v.get('action')=='atis':
+        airport=v['airport'];call=v['callsign']
+        if not isinstance(airport,str) or not re.fullmatch(r'[A-Z0-9]{3,4}',airport):raise ValueError()
+        status=atis_status()
+        if not status['feed_ok'] or not call or call!=status['callsign'] or airport not in {a['code'] for a in status['airports']}:raise ValueError()
+        with lock:
+            profiles=dict(settings.get('atis_profiles',{}))
+            if call not in profiles and len(profiles)>=200:raise ValueError()
+            profiles[call]=dict(status['config'],mode='manual',airport=airport)
+            updated=dict(settings,atis_profiles=profiles)
+            tmp=DATA/'settings.tmp';tmp.write_text(json.dumps(updated));tmp.replace(DATA/'settings.json');settings.update(updated)
+        return
     with lock:
         action=v['action']
         if action=='spotlight':
@@ -199,7 +219,7 @@ def mobile_search(v):
     with lock:return sorted(p['callsign'] for p in pilots if q in p.get('callsign',''))[:30]
 
 from mobile import Mobile
-mobile=Mobile(mobile_status,mobile_action,mobile_search)
+mobile=Mobile(mobile_status,mobile_action,mobile_search,atis_status)
 
 from studio import validate as validate_layout, DEFAULT as DEFAULT_LAYOUT
 from updater import VERSION
