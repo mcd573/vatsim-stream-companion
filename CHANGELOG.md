@@ -1,3 +1,8 @@
+## V5.2.0
+
+- Add desktop ATIS Management with facility-specific manual selection, rotation, inbound-count priority, favorites and full ATIS text.
+- Show selected airport in custom header ATIS label.
+
 ## V5.1.1
 
 - Restore custom header PTT polling and transitions, theme inheritance, visibility toggles and aspect ratio.
